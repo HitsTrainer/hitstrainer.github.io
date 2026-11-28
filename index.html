@@ -145,8 +145,8 @@ select,input[type=number],input[type=search]{width:100%;min-height:48px;border-r
     <div class="row">
       <div><label class="sm" for="carPausa">Tiempo para contestar</label>
         <select id="carPausa"><option value="4">4 s</option><option value="6" selected>6 s</option><option value="9">9 s</option><option value="13">13 s</option></select></div>
-      <div><label class="sm" for="carDec">Décadas</label><select id="carDec"></select></div>
     </div>
+    <div><div class="sm" id="carDecL" style="font-size:14px;color:var(--mut);font-weight:600">Décadas (puedes marcar varias)</div><div class="chips" id="carDec" role="group" aria-labelledby="carDecL" style="flex-wrap:wrap"></div></div>
     <div class="row">
       <div><label class="sm" for="carMic">Contestar hablando</label>
         <select id="carMic"><option value="0">No, solo escucho</option><option value="1">Sí, me corrige</option></select></div>
@@ -358,9 +358,15 @@ function fixBox(s,el,after){
 let running=false,lastCar=null,lock=null;
 const carGo=document.getElementById('carGo'),carQ=document.getElementById('carQ'),carA=document.getElementById('carA'),carSt=document.getElementById('carSt');
 const carDec=document.getElementById('carDec');
-carDec.innerHTML=DECS.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
+let CDEC=new Set(ls.get('hst-carDecs',['all']).map(String));
+function drawCarDec(){carDec.innerHTML=DECS.map(([v,l])=>`<button type="button" data-d="${v}" aria-pressed="${CDEC.has(String(v))}" class="${CDEC.has(String(v))?'on':''}">${l}</button>`).join('')}
+carDec.onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.d;
+  if(v==='all')CDEC=new Set(['all']);else{CDEC.delete('all');CDEC.has(v)?CDEC.delete(v):CDEC.add(v);if(!CDEC.size)CDEC.add('all')}
+  ls.set('hst-carDecs',[...CDEC]);drawCarDec()};
+drawCarDec();
+const inCarDec=s=>CDEC.has('all')||[...CDEC].some(d=>inDec(s,+d));
 const carStat=t=>{carSt.textContent=t};
-for(const id of ['carModo','carSeg','carPausa','carDec','carMic','carObj']){const el=document.getElementById(id);const v=ls.get('hst-'+id,null);if(v!=null){el.value=v;if(el.selectedIndex<0)el.selectedIndex=v>0?1:0}el.addEventListener('change',()=>ls.set('hst-'+id,el.value))}
+for(const id of ['carModo','carSeg','carPausa','carMic','carObj']){const el=document.getElementById(id);const v=ls.get('hst-'+id,null);if(v!=null){el.value=v;if(el.selectedIndex<0)el.selectedIndex=v>0?1:0}el.addEventListener('change',()=>ls.set('hst-'+id,el.value))}
 async function wake(on){try{if(on&&navigator.wakeLock)lock=await navigator.wakeLock.request('screen');else if(lock){lock.release();lock=null}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(running&&document.visibilityState==='visible')wake(true)});
 const OBJ={todo:'ayt',at:'at',a:'a',t:'t',y:'y'};
@@ -372,7 +378,6 @@ carGo.onclick=async()=>{
   showDisc(true);
   let said='';
   while(running){
-    const d=carDec.value==='all'?'all':+carDec.value;
     let m=document.getElementById('carModo').value;
     const pausa=+document.getElementById('carPausa').value*1000,seg=+document.getElementById('carSeg').value*1000,mic=+document.getElementById('carMic').value>0;
     let o=OBJ[document.getElementById('carObj').value]||'ayt';
@@ -380,7 +385,7 @@ carGo.onclick=async()=>{
     if(m==='artista')o=o.replace('a','')||'ty';
     if(m==='ambos')o='y';
     if(m!=='anyo'&&said!==m+o){said=m+o;await say((said.length&&lastCar?'':'Vamos allá. ')+'Adivina '+objName(o)+'.');if(!running)break}
-    let pool=S.filter(s=>inDec(s,d));
+    let pool=S.filter(inCarDec);
     if(m==='anyo'||o.includes('y'))pool=pool.filter(known);
     if(!pool.length){await say('No hay canciones con ese filtro.');break}
     const s=pick(pool,lastCar&&lastCar.n);lastCar=s;const y=yr(s);
