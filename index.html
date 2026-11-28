@@ -133,11 +133,11 @@ select,input[type=number],input[type=search]{width:100%;min-height:48px;border-r
     <div class="row">
       <div><label class="sm" for="carModo">Qué te pongo</label>
         <select id="carModo">
-          <option value="musica">Suena la canción (tú: año, intérprete y título)</option>
-          <option value="titulo">Te digo el título (tú: intérprete y año)</option>
-          <option value="artista">Te digo el intérprete (tú: título y año)</option>
-          <option value="ambos">Título e intérprete (tú: el año)</option>
-          <option value="anyo">El año (tú: una canción de ese año)</option>
+          <option value="musica">Suena la canción</option>
+          <option value="titulo">Te digo el título</option>
+          <option value="artista">Te digo el intérprete</option>
+          <option value="ambos">Te digo título e intérprete</option>
+          <option value="anyo">Te digo el año (tú, una canción)</option>
         </select></div>
       <div><label class="sm" for="carSeg">Cuánto suena la canción</label>
         <select id="carSeg"><option value="10">10 s</option><option value="15" selected>15 s</option><option value="25">25 s</option><option value="40">40 s</option></select></div>
@@ -149,9 +149,11 @@ select,input[type=number],input[type=search]{width:100%;min-height:48px;border-r
     </div>
     <div class="row">
       <div><label class="sm" for="carMic">Contestar hablando</label>
-        <select id="carMic"><option value="0">No, solo escucho</option><option value="1">Sí: el año</option><option value="2">Sí: intérprete y título</option><option value="3">Sí: todo (año, intérprete y título)</option></select></div>
+        <select id="carMic"><option value="0">No, solo escucho</option><option value="1">Sí, me corrige</option></select></div>
+      <div><label class="sm" for="carObj">Qué adivinas</label>
+        <select id="carObj"><option value="todo">Todo: intérprete, título y año</option><option value="at">Intérprete y título</option><option value="a">Solo el intérprete</option><option value="t">Solo el título</option><option value="y">Solo el año</option></select></div>
     </div>
-    <p class="note">Deja la pantalla encendida: si se apaga, Android corta el sonido. Con «Contestar hablando», contesta en voz alta: el año («ochenta y cuatro» o «1984»), el intérprete y el título, según lo que hayas elegido. El título y el intérprete no hace falta decirlos exactos. La primera vez Chrome te pedirá permiso para el micrófono.</p>
+    <p class="note">Deja la pantalla encendida: si se apaga, Android corta el sonido. En «Qué adivinas» eliges lo que tienes que acertar: solo te lo dice al empezar y luego te da la solución solo de eso. Con «Contestar hablando», di la respuesta en voz alta (el año, como «ochenta y cuatro» o «1984»); el título y el intérprete no hace falta decirlos exactos. La primera vez Chrome te pedirá permiso para el micrófono.</p>
   </div>
 </section>
 
@@ -358,26 +360,32 @@ const carGo=document.getElementById('carGo'),carQ=document.getElementById('carQ'
 const carDec=document.getElementById('carDec');
 carDec.innerHTML=DECS.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
 const carStat=t=>{carSt.textContent=t};
-for(const id of ['carModo','carSeg','carPausa','carDec','carMic']){const el=document.getElementById(id);const v=ls.get('hst-'+id,null);if(v!=null)el.value=v;el.addEventListener('change',()=>ls.set('hst-'+id,el.value))}
+for(const id of ['carModo','carSeg','carPausa','carDec','carMic','carObj']){const el=document.getElementById(id);const v=ls.get('hst-'+id,null);if(v!=null){el.value=v;if(el.selectedIndex<0)el.selectedIndex=v>0?1:0}el.addEventListener('change',()=>ls.set('hst-'+id,el.value))}
 async function wake(on){try{if(on&&navigator.wakeLock)lock=await navigator.wakeLock.request('screen');else if(lock){lock.release();lock=null}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(running&&document.visibilityState==='visible')wake(true)});
+const OBJ={todo:'ayt',at:'at',a:'a',t:'t',y:'y'};
+const objName=o=>({ayt:'el intérprete, el título y el año',at:'el intérprete y el título',a:'el intérprete',t:'el título',y:'el año'}[o]||'');
 carGo.onclick=async()=>{
   if(running){running=false;synth&&synth.cancel();stopSong();carGo.textContent='Empezar';carQ.textContent='Parado. Dale a Empezar para seguir.';carA.textContent='';carStat('');wake(false);return}
   if(!synth){carQ.textContent='Este navegador no puede hablar. Ábrelo en Chrome.';return}
   running=true;carMode=true;carGo.textContent='Parar';wake(true);
   showDisc(true);
-  await say('Vamos allá.');
+  let said='';
   while(running){
     const d=carDec.value==='all'?'all':+carDec.value;
     let m=document.getElementById('carModo').value;
-    const pausa=+document.getElementById('carPausa').value*1000,seg=+document.getElementById('carSeg').value*1000,micM=+document.getElementById('carMic').value,mic=micM>0;
+    const pausa=+document.getElementById('carPausa').value*1000,seg=+document.getElementById('carSeg').value*1000,mic=+document.getElementById('carMic').value>0;
+    let o=OBJ[document.getElementById('carObj').value]||'ayt';
+    if(m==='titulo')o=o.replace('t','')||'ay';
+    if(m==='artista')o=o.replace('a','')||'ty';
+    if(m==='ambos')o='y';
+    if(m!=='anyo'&&said!==m+o){said=m+o;await say((said.length&&lastCar?'':'Vamos allá. ')+'Adivina '+objName(o)+'.');if(!running)break}
     let pool=S.filter(s=>inDec(s,d));
-    if(m==='ambos'||m==='anyo'||micM===1||micM===3)pool=pool.filter(known);
+    if(m==='anyo'||o.includes('y'))pool=pool.filter(known);
     if(!pool.length){await say('No hay canciones con ese filtro.');break}
     const s=pick(pool,lastCar&&lastCar.n);lastCar=s;const y=yr(s);
     const A=s.a.replace(/\.$/,'');
     carA.textContent='';carStat('');
-    // modo canción: suena un trozo y luego pregunta
     if(m==='musica'){
       carQ.textContent='🎵';
       let ok=playSong(s)&&await waitPlaying(20000);
@@ -387,40 +395,38 @@ carGo.onclick=async()=>{
         stopSong();
       }else{stopSong()}
       if(!running)break;
-      if(!ok){carStat('Esta canción no se puede poner aquí: te digo el título.');m='titulo'}
+      if(!ok){carStat('Esta canción no se puede poner aquí: te digo el título.');m='titulo';o=o.replace('t','')||'ay'}
     }
-    let q,a;
-    if(m==='musica'){q='¿Qué canción es, quién la canta y de qué año es?';a=s.t+', de '+A+'. '+(y?'Del '+y:'El año, míralo en tu carta')+'.'}
-    else if(m==='titulo'){q='Título: '+s.t+'. ¿Quién la canta y de qué año es?';a=A+'. '+(y?'Del '+y:'El año, míralo en tu carta')+'.'}
-    else if(m==='artista'){q=s.a+'. ¿Qué canción es y de qué año?';a=s.t+'. '+(y?'Del '+y:'')+'.'}
-    else if(m==='ambos'){q=s.t+', de '+s.a+'. ¿De qué año es?';a='Del '+y+'.'}
-    else{q='Año '+y+'. Dime una canción del juego de ese año.';
+    let q='',a;
+    if(m==='anyo'){q='Año '+y+'. Dime una canción del juego de ese año.';
       const mates=S.filter(x=>yr(x)===y);a=(mates.length>1?'Hay '+mates.length+': ':'')+mates.map(x=>x.t+', de '+x.a).join('. ')+'.'}
+    else{
+      if(m==='titulo')q=s.t+'.';else if(m==='artista')q=s.a+'.';else if(m==='ambos')q=s.t+', de '+s.a+'.';
+      const P=[];
+      if(o.includes('t')&&o.includes('a'))P.push(s.t+', de '+A);else if(o.includes('t'))P.push(s.t);else if(o.includes('a'))P.push(A);
+      if(o.includes('y'))P.push(y?'Del '+y:'El año, míralo en tu carta');
+      a=P.join('. ')+'.';
+    }
     if(m!=='musica'){carQ.textContent=m==='anyo'?String(y):(m==='artista'?s.a:s.t);carA.textContent=m==='ambos'?s.a:''}
-    await say(q);if(!running)break;
+    if(q){await say(q);if(!running)break}
     let gr=0;
     if(mic&&m!=='anyo'){
-      await wait(700);
+      await wait(m==='musica'?200:700);
       if(!running)break;
       carStat('🎤 Te escucho…');
-      const txtMode=micM>=2;
+      const txtMode=o!=='y';
       const g=await listen(pausa+(txtMode?6000:3000),txtMode);if(!running)break;
       if(g==='NOMIC'){carStat('Chrome no me deja usar el micrófono: dale permiso y vuelve a empezar.');await say('No tengo permiso para el micrófono.');document.getElementById('carMic').value='0';continue}
       carStat(HEARD?'He entendido: «'+HEARD+'»':'No he oído nada');
-      await wait(350);
-      if(!txtMode){
-        const gy=typeof g==='number'?g:null;
-        if(gy){const [msg,r]=scoreYear(gy,y);gr=r;await say(msg.replace(/\s*\(.*\)/,'')+'.')}
-        else if(HEARD)await say('No he pillado el año.');
-      }else if(HEARD){
-        const okT=fuzzy(HEARD,s.t),okA=artistOk(HEARD,s.a);
-        const parts=[];let hits=0,tot=2;
-        parts.push(okA?'Intérprete, bien':'Intérprete, no');if(okA)hits++;
-        parts.push(okT?'título, bien':'título, no');if(okT)hits++;
-        if(micM===3&&y){tot=3;const gy=parseYear(HEARD);
-          if(gy){const d=Math.abs(gy-y);if(d===0){parts.push('año clavado');hits++}else if(d<=2){parts.push('año casi');hits+=.5}else parts.push('año no')}else parts.push('el año no lo he pillado')}
-        gr=hits>=tot?1:hits>0?2:3;
-        await say((gr===1?'¡Perfecto! ':'')+parts.join(', ')+'.');
+      await wait(300);
+      if(HEARD){
+        const parts=[];let hits=0,tot=0;
+        if(o.includes('a')){tot++;const ok=artistOk(HEARD,s.a);if(ok)hits++;parts.push(o.length>1?(ok?'intérprete, bien':'intérprete, no'):(ok?'bien':'no'))}
+        if(o.includes('t')){tot++;const ok=fuzzy(HEARD,s.t);if(ok)hits++;parts.push(o.length>1?(ok?'título, bien':'título, no'):(ok?'bien':'no'))}
+        if(o.includes('y')&&y){tot++;const gy=typeof g==='number'?g:parseYear(HEARD);
+          if(gy){const dd=Math.abs(gy-y);if(dd===0){parts.push(o.length>1?'año clavado':'clavado');hits++}else if(dd<=2){parts.push(o.length>1?'año casi':'casi');hits+=.5}else parts.push(o.length>1?'año no':'no')}else parts.push('el año no lo he pillado')}
+        gr=tot&&hits>=tot?1:hits>0?2:3;
+        await say(gr===1?'¡Bien!':parts.join(', ').replace(/^./,c=>c.toUpperCase())+'.');
       }
     }else await wait(pausa);
     if(!running)break;
@@ -428,7 +434,7 @@ carGo.onclick=async()=>{
     carA.textContent=s.a+(y?' · '+y:'');
     await say(a);
     if(gr)grade(s,gr);
-    await wait(1600);
+    await wait(1200);
   }
   running=false;stopSong();carGo.textContent='Empezar';wake(false);
 };
