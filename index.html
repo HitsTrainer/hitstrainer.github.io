@@ -273,7 +273,8 @@ const phon=w=>{if(/^\d+$/.test(w))return w;if(ROM[w]!=null)return String(ROM[w])
 const toks=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w&&!STOP.has(w)).map(phon).filter(Boolean);
 function near(a,b){if(a===b)return true;if(a.length<4||b.length<4)return false;if(a.startsWith(b.slice(0,4))&&Math.abs(a.length-b.length)<=3)return true;
   let m=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let prev=m[0];m[0]=i;for(let j=1;j<=b.length;j++){const t=m[j];m[j]=Math.min(m[j]+1,m[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));prev=t}}return m[b.length]<=Math.floor(Math.max(a.length,b.length)/4)}
-function fuzzy(heard,target){const H=toks(heard),T=toks(target);if(!T.length)return false;const hit=T.filter(t=>H.some(w=>near(w,t))).length;return hit/T.length>=0.5}
+const toksAll=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean).map(phon).filter(Boolean);
+function fuzzy(heard,target){let H=toks(heard),T=toks(target);if(!T.length){T=toksAll(target);H=toksAll(heard)}if(!T.length)return false;const hit=T.filter(t=>H.some(w=>near(w,t))).length;return hit/T.length>=0.5}
 const artistOk=(heard,a)=>a.split(/\s*(?:&|,|\by\b|feat\.?)\s*/i).filter(Boolean).some(x=>fuzzy(heard,x));
 function listenOnce(ms){return new Promise(res=>{
   let r;try{r=new SR()}catch(e){res({err:true});return}
