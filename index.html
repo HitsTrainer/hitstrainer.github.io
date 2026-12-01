@@ -382,6 +382,15 @@ for(const id of ['carModo','carSeg','carPausa','carMic','carObj']){const el=docu
 async function wake(on){try{if(on&&navigator.wakeLock)lock=await navigator.wakeLock.request('screen');else if(lock){lock.release();lock=null}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(running&&document.visibilityState==='visible')wake(true)});
 const SES={1:0,2:0,3:0};
+// «Solo escucho»: mazo barajado que no repite hasta que han salido todas
+let DECK=ls.get(P+'deck',[]);
+function deal(pool){
+  const ok=new Set(pool.map(s=>s.n));
+  let i=DECK.findIndex(n=>ok.has(n));
+  if(i<0){const a=S.map(s=>s.n);for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}
+    if(lastCar&&a[0]===lastCar.n)a.push(a.shift());DECK=a;i=DECK.findIndex(n=>ok.has(n))}
+  const n=DECK.splice(i,1)[0];ls.set(P+'deck',DECK);return S[n-1];
+}
 const OBJ={todo:'ayt',at:'at',a:'a',t:'t',y:'y'};
 const objName=o=>({ayt:'el intérprete, el título y el año',at:'el intérprete y el título',a:'el intérprete',t:'el título',y:'el año'}[o]||'');
 carGo.onclick=async()=>{
@@ -401,7 +410,7 @@ carGo.onclick=async()=>{
     let pool=S.filter(inCarDec);
     if(m==='anyo'||o.includes('y'))pool=pool.filter(known);
     if(!pool.length){await say('No hay canciones con ese filtro.');break}
-    const s=pick(pool,lastCar&&lastCar.n);lastCar=s;const y=yr(s);
+    const s=mic?pick(pool,lastCar&&lastCar.n):deal(pool);lastCar=s;const y=yr(s);
     const A=s.a.replace(/\.$/,'');
     carA.textContent='';carStat('');
     if(m==='musica'){
