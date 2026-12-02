@@ -29,7 +29,7 @@ h1{font:400 clamp(24px,6vw,34px)/1.05 'Archivo Black',sans-serif;margin:0}
 .bar{height:8px;background:rgba(255,255,255,.3);border-radius:8px;max-width:760px;margin:10px auto 0;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--yl);width:0;transition:width .4s}
 nav{display:flex;gap:4px;max-width:760px;margin:12px auto 0}
-nav button{flex:1;border-radius:14px 14px 0 0;background:rgba(255,255,255,.18);color:#fff;min-height:46px}
+nav button{flex:1;padding:10px 4px;font-size:clamp(13px,3.6vw,16px);border-radius:14px 14px 0 0;background:rgba(255,255,255,.18);color:#fff;min-height:46px}
 nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 main{max-width:760px;margin:0 auto;padding:16px max(4vw,14px) 40px}
 .view{display:none}.view.on{display:block}
@@ -81,6 +81,8 @@ select,input[type=number],input[type=search]{width:100%;min-height:48px;border-r
 .list b{display:block;line-height:1.2}
 .list span{font-size:14px;color:var(--mut)}
 .lv{font-size:12px;font-weight:800;border-radius:99px;padding:2px 8px;background:var(--pk2);white-space:nowrap}
+.cy{font:400 22px 'Archivo Black',sans-serif;color:var(--pk);margin:16px 0 4px;position:sticky;top:0;background:var(--bg);padding:4px 0}
+.cl{list-style:none;padding:0;margin:0}.cl li{padding:6px 0;border-bottom:1px solid var(--line);line-height:1.25}.cl b{font-weight:800}.cl span{color:var(--mut)}
 .edit{display:flex;gap:6px;margin-top:6px}
 .edit input{max-width:110px;min-height:40px}
 .edit button{min-height:40px;padding:6px 12px}
@@ -94,7 +96,8 @@ select,input[type=number],input[type=search]{width:100%;min-height:48px;border-r
   <nav role="tablist">
     <button role="tab" data-v="estudio" aria-selected="true">Estudio</button>
     <button role="tab" data-v="coche" aria-selected="false">Coche</button>
-    <button role="tab" data-v="lista" aria-selected="false">Lista</button>
+    <button role="tab" data-v="canciones" aria-selected="false">Canciones</button>
+    <button role="tab" data-v="lista" aria-selected="false">Progreso</button>
   </nav>
 </header>
 <main>
@@ -147,6 +150,7 @@ select,input[type=number],input[type=search]{width:100%;min-height:48px;border-r
       <div><label class="sm" for="carPausa">Tiempo para contestar</label>
         <select id="carPausa"><option value="4">4 s</option><option value="6" selected>6 s</option><option value="9">9 s</option><option value="13">13 s</option></select></div>
     </div>
+    <div><div class="sm" id="carEdL" style="font-size:14px;color:var(--mut);font-weight:600">Ediciones (puedes marcar varias)</div><div class="chips" id="carEd" role="group" aria-labelledby="carEdL" style="flex-wrap:wrap"></div></div>
     <div><div class="sm" id="carDecL" style="font-size:14px;color:var(--mut);font-weight:600">Décadas (puedes marcar varias)</div><div class="chips" id="carDec" role="group" aria-labelledby="carDecL" style="flex-wrap:wrap"></div></div>
     <div class="row">
       <div><label class="sm" for="carMic">Contestar hablando</label>
@@ -156,6 +160,13 @@ select,input[type=number],input[type=search]{width:100%;min-height:48px;border-r
     </div>
     <p class="note">Deja la pantalla encendida: si se apaga, Android corta el sonido. En «Qué adivinas» eliges lo que tienes que acertar: solo te lo dice al empezar y luego te da la solución solo de eso. Con «Contestar hablando», di la respuesta en voz alta (el año, como «ochenta y cuatro» o «1984»); el título y el intérprete no hace falta decirlos exactos. La primera vez Chrome te pedirá permiso para el micrófono.</p>
   </div>
+</section>
+
+<section class="view" id="canciones">
+  <input type="search" id="cbuscar" placeholder="Buscar título, intérprete o año" aria-label="Buscar canción">
+  <div class="chips" id="cdec" role="group" aria-label="Décadas" style="flex-wrap:wrap;margin-top:10px"></div>
+  <p class="note" id="ccount"></p>
+  <div id="clist"></div>
 </section>
 
 <section class="view" id="lista">
@@ -209,6 +220,31 @@ function grade(s,g){
   st.due=TURN+(g===3?3:gaps[st.b]);
   ST[s.n]=st;save();progress();
 }
+/* ---------- todas las ediciones (para el modo coche) ---------- */
+const ED_ORDER=['original','los40','temazos'],ED_NAME={original:'Original',los40:'Los 40',temazos:'Temazos'};
+const PFX=ed=>ed==='original'?'hst-':'hst-'+ed+'-';
+const E={};
+for(const ed of ED_ORDER){if(!EDS[ed])continue;
+  if(ed===ED){E[ed]={get ST(){return ST},get FIX(){return FIX},get TURN(){return TURN},set TURN(v){TURN=v},save:()=>save()}}
+  else{const p=PFX(ed),o={ST:ls.get(p+'st',{}),FIX:ls.get(p+'fix',{}),TURN:ls.get(p+'turn',0)};o.save=()=>{ls.set(p+'st',o.ST);ls.set(p+'fix',o.FIX);ls.set(p+'turn',o.TURN)};E[ed]=o}}
+S.forEach(s=>{s.ed=ED;s.uid=ED+':'+s.n});
+const ALL={};for(const ed in E)ALL[ed]=ed===ED?S:EDS[ed].map((r,i)=>({ed,n:i+1,uid:ed+':'+(i+1),t:r[0],a:r[1],y0:r[2],unc:r[3],id:r[4]}));
+const yrE=s=>E[s.ed].FIX[s.n]||s.y0||0;
+const inDecE=(s,d)=>{const y=yrE(s);if(!y)return false;return d==1900?y<1960:(y>=d&&y<d+10)};
+const songKey=s=>(s.t+'|'+s.a.split(/[&,]/)[0]).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9|]/g,'');
+function pickE(pool,lastUid){
+  const st=s=>E[s.ed].ST[s.n];
+  const cand=pool.filter(s=>s.uid!==lastUid);
+  const due=cand.filter(s=>(st(s)?.due||0)<=E[s.ed].TURN);
+  const from=(due.length?due:cand);
+  const w=from.map(s=>1/((st(s)?.b||0)+1)**2);
+  let r=Math.random()*w.reduce((a,b)=>a+b,0);
+  for(let i=0;i<from.length;i++){r-=w[i];if(r<=0)return from[i]}
+  return from[0];
+}
+function gradeE(s,g){const o=E[s.ed];const st=o.ST[s.n]||{b:0,due:0};o.TURN++;
+  if(g===1)st.b=Math.min(st.b+1,5);else if(g===2)st.b=Math.max(st.b-1,0);else st.b=0;
+  const gaps=[3,8,20,45,90,160];st.due=o.TURN+(g===3?3:gaps[st.b]);o.ST[s.n]=st;o.save();if(s.ed===ED)progress()}
 const scoreYear=(guess,real)=>{const d=Math.abs(guess-real);return d===0?['¡Clavado!',1]:d<=2?['Casi: era '+real,2]:['No: era '+real+' (te has ido '+d+' años)',3]};
 
 /* ---------- reproductor de YouTube tapado ---------- */
@@ -370,26 +406,34 @@ function fixBox(s,el,after){
 let running=false,lastCar=null,lock=null;
 const carGo=document.getElementById('carGo'),carQ=document.getElementById('carQ'),carA=document.getElementById('carA'),carSt=document.getElementById('carSt');
 const carDec=document.getElementById('carDec');
+let CEDS=new Set(ls.get('hst-carEds',[ED]).filter(e=>E[e]));if(!CEDS.size)CEDS.add(ED);
+const carEd=document.getElementById('carEd');
+function drawCarEd(){carEd.innerHTML=ED_ORDER.filter(e=>E[e]).map(e=>`<button type="button" data-e="${e}" aria-pressed="${CEDS.has(e)}" class="${CEDS.has(e)?'on':''}">${ED_NAME[e]}</button>`).join('')}
+carEd.onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.e;if(CEDS.has(v)){if(CEDS.size>1)CEDS.delete(v)}else CEDS.add(v);ls.set('hst-carEds',[...CEDS]);drawCarEd()};
+drawCarEd();
+function carSongs(){const seen=new Set(),out=[];for(const ed of ED_ORDER){if(!CEDS.has(ed)||!ALL[ed])continue;for(const s of ALL[ed]){const k=songKey(s);if(seen.has(k))continue;seen.add(k);out.push(s)}}return out}
 let CDEC=new Set(ls.get('hst-carDecs',['all']).map(String));
 function drawCarDec(){carDec.innerHTML=DECS.map(([v,l])=>`<button type="button" data-d="${v}" aria-pressed="${CDEC.has(String(v))}" class="${CDEC.has(String(v))?'on':''}">${l}</button>`).join('')}
 carDec.onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.d;
   if(v==='all')CDEC=new Set(['all']);else{CDEC.delete('all');CDEC.has(v)?CDEC.delete(v):CDEC.add(v);if(!CDEC.size)CDEC.add('all')}
   ls.set('hst-carDecs',[...CDEC]);drawCarDec()};
 drawCarDec();
-const inCarDec=s=>CDEC.has('all')||[...CDEC].some(d=>inDec(s,+d));
+const inCarDec=s=>CDEC.has('all')||[...CDEC].some(d=>inDecE(s,+d));
 const carStat=t=>{carSt.textContent=t};
 for(const id of ['carModo','carSeg','carPausa','carMic','carObj']){const el=document.getElementById(id);const v=ls.get('hst-'+id,null);if(v!=null){el.value=v;if(el.selectedIndex<0)el.selectedIndex=v>0?1:0}el.addEventListener('change',()=>ls.set('hst-'+id,el.value))}
 async function wake(on){try{if(on&&navigator.wakeLock)lock=await navigator.wakeLock.request('screen');else if(lock){lock.release();lock=null}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(running&&document.visibilityState==='visible')wake(true)});
 const SES={1:0,2:0,3:0};
 // «Solo escucho»: mazo barajado que no repite hasta que han salido todas
-let DECK=ls.get(P+'deck',[]);
-function deal(pool){
-  const ok=new Set(pool.map(s=>s.n));
-  let i=DECK.findIndex(n=>ok.has(n));
-  if(i<0){const a=S.map(s=>s.n);for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}
-    if(lastCar&&a[0]===lastCar.n)a.push(a.shift());DECK=a;i=DECK.findIndex(n=>ok.has(n))}
-  const n=DECK.splice(i,1)[0];ls.set(P+'deck',DECK);return S[n-1];
+const deckKey=()=>'hst-deck-'+ED_ORDER.filter(e=>CEDS.has(e)).join('+');
+function deal(pool,base){
+  const key=deckKey();let DECK=ls.get(key,[]);
+  const ok=new Set(pool.map(s=>s.uid)),byU=new Map(base.map(s=>[s.uid,s]));
+  DECK=DECK.filter(u=>byU.has(u));
+  let i=DECK.findIndex(u=>ok.has(u));
+  if(i<0){const a=base.map(s=>s.uid);for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}
+    if(lastCar&&a[0]===lastCar.uid)a.push(a.shift());DECK=a;i=DECK.findIndex(u=>ok.has(u))}
+  const u=DECK.splice(i,1)[0];ls.set(key,DECK);return byU.get(u);
 }
 const OBJ={todo:'ayt',at:'at',a:'a',t:'t',y:'y'};
 const objName=o=>({ayt:'el intérprete, el título y el año',at:'el intérprete y el título',a:'el intérprete',t:'el título',y:'el año'}[o]||'');
@@ -407,10 +451,10 @@ carGo.onclick=async()=>{
     if(m==='artista')o=o.replace('a','')||'ty';
     if(m==='ambos')o='y';
     if(m!=='anyo'&&said!==m+o){said=m+o;await say((said.length&&lastCar?'':'Vamos allá. ')+'Adivina '+objName(o)+'.');if(!running)break}
-    let pool=S.filter(inCarDec);
-    if(m==='anyo'||o.includes('y'))pool=pool.filter(known);
+    const base=carSongs();let pool=base.filter(inCarDec);
+    if(m==='anyo'||o.includes('y'))pool=pool.filter(s=>!!yrE(s));
     if(!pool.length){await say('No hay canciones con ese filtro.');break}
-    const s=mic?pick(pool,lastCar&&lastCar.n):deal(pool);lastCar=s;const y=yr(s);
+    const s=mic?pickE(pool,lastCar&&lastCar.uid):deal(pool,base);lastCar=s;const y=yrE(s);
     const A=s.a.replace(/\.$/,'');
     carA.textContent='';carStat('');
     if(m==='musica'){
@@ -426,7 +470,7 @@ carGo.onclick=async()=>{
     }
     let q='',a;
     if(m==='anyo'){q='Año '+y+'. Dime una canción del juego de ese año.';
-      const mates=S.filter(x=>yr(x)===y);a=(mates.length>1?'Hay '+mates.length+': ':'')+mates.map(x=>x.t+', de '+x.a).join('. ')+'.'}
+      const mates=base.filter(x=>yrE(x)===y);a=(mates.length>1?'Hay '+mates.length+': ':'')+mates.map(x=>x.t+', de '+x.a).join('. ')+'.'}
     else{
       if(m==='titulo')q=s.t+'.';else if(m==='artista')q=s.a+'.';else if(m==='ambos')q=s.t+', de '+s.a+'.';
       const P=[];
@@ -458,9 +502,9 @@ carGo.onclick=async()=>{
     }else await wait(pausa);
     if(!running)break;
     carQ.textContent=s.t;
-    carA.textContent=s.a+(y?' · '+y:'');
+    carA.textContent=s.a+(y?' · '+y:'')+(CEDS.size>1?' · '+ED_NAME[s.ed]:'');
     await say(a);
-    if(gr){grade(s,gr);SES[gr]++;document.getElementById('carScore').textContent='Esta partida: '+SES[1]+' bien · '+SES[2]+' casi · '+SES[3]+' fallos'}
+    if(gr){gradeE(s,gr);SES[gr]++;document.getElementById('carScore').textContent='Esta partida: '+SES[1]+' bien · '+SES[2]+' casi · '+SES[3]+' fallos'}
     await wait(1200);
   }
   running=false;stopSong();carGo.textContent='Empezar';wake(false);
@@ -498,11 +542,29 @@ ul.onclick=e=>{
 {const rb=document.getElementById('reset');let armed=0;
 rb.onclick=()=>{if(!armed){armed=1;rb.textContent='¿Seguro? Toca otra vez para borrar tu progreso';rb.style.borderColor='var(--bad)';setTimeout(()=>{armed=0;rb.textContent='Empezar de cero en esta edición';rb.style.borderColor=''},5000);return}
   ST={};TURN=0;save();progress();drawList();armed=0;rb.textContent='Empezar de cero en esta edición';rb.style.borderColor='';document.getElementById('resetMsg').textContent='Hecho: progreso borrado. Los años que hayas corregido se mantienen.'}}
+/* ---------- canciones (para leer) ---------- */
+let CLD=new Set(['all']);
+const cdec=document.getElementById('cdec'),clist=document.getElementById('clist'),cbuscar=document.getElementById('cbuscar');
+function drawCDec(){cdec.innerHTML=DECS.map(([v,l])=>`<button type="button" data-d="${v}" aria-pressed="${CLD.has(String(v))}" class="${CLD.has(String(v))?'on':''}">${l}</button>`).join('')}
+cdec.onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.d;
+  if(v==='all')CLD=new Set(['all']);else{CLD.delete('all');CLD.has(v)?CLD.delete(v):CLD.add(v);if(!CLD.size)CLD.add('all')}drawCDec();drawSongs()};
+cbuscar.oninput=()=>drawSongs();
+function drawSongs(){
+  const q=norm(cbuscar.value.trim());
+  const items=S.filter(s=>(CLD.has('all')||[...CLD].some(d=>inDec(s,+d)))&&(!q||norm(s.t+' '+s.a+' '+yr(s)).includes(q))).sort((a,b)=>(yr(a)||9999)-(yr(b)||9999)||a.t.localeCompare(b.t));
+  document.getElementById('ccount').textContent=items.length+' canciones';
+  let html='',cy=null;
+  for(const s of items){const y=yr(s)||'Sin año';if(y!==cy){if(cy!==null)html+='</ul>';html+=`<div class="cy">${y}</div><ul class="cl">`;cy=y}
+    html+=`<li><b>${esc(s.t)}</b> <span>· ${esc(s.a)}${pending(s)?' · <span class="tag">por confirmar</span>':''}</span></li>`}
+  clist.innerHTML=items.length?html+'</ul>':'<p class="note">Nada por aquí.</p>';
+}
+drawCDec();
 /* ---------- pestañas ---------- */
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===b.dataset.v));
   if(b.dataset.v==='lista'){drawList();stopSong();showDisc(false)}
+  if(b.dataset.v==='canciones'){drawSongs();stopSong();showDisc(false)}
   if(b.dataset.v==='coche'){stopSong();showDisc(true)}
   if(b.dataset.v==='estudio'){showDisc(modoSel.value==='musica')}
   if(b.dataset.v!=='coche'&&running)carGo.click();
