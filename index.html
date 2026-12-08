@@ -134,6 +134,7 @@ select,input[type=number],input[type=search]{width:100%;min-height:48px;border-r
     <div class="q" id="carQ">Pongo la canción, te dejo pensar y te digo la solución.</div>
     <div class="qs" id="carA"></div>
     <div class="qs" id="carSt" aria-live="polite" style="font-size:14px"></div>
+    <div class="qs" id="carRound" style="font-size:14px;font-weight:800"></div>
     <div class="qs" id="carScore" style="font-size:14px"></div>
   </div>
   <div class="opts">
@@ -158,6 +159,8 @@ select,input[type=number],input[type=search]{width:100%;min-height:48px;border-r
     <div class="row">
       <div><label class="sm" for="carMic">Contestar hablando</label>
         <select id="carMic"><option value="0">No, solo escucho</option><option value="1">Sí, me corrige</option></select></div>
+      <div><label class="sm" for="carFin">Al acabar la ronda</label>
+        <select id="carFin"><option value="stop">Parar</option><option value="go">Seguir con otra ronda</option></select></div>
       <div><label class="sm" for="carObj">Qué adivinas</label>
         <select id="carObj"><option value="todo">Todo: intérprete, título y año</option><option value="at">Intérprete y título</option><option value="a">Solo el intérprete</option><option value="t">Solo el título</option><option value="y">Solo el año</option></select></div>
     </div>
@@ -180,7 +183,7 @@ select,input[type=number],input[type=search]{width:100%;min-height:48px;border-r
   <button class="ghost" id="reset" style="width:100%">Empezar de cero en lo que tienes marcado</button>
   <p class="note" id="resetMsg"></p>
 </section>
-<p id="ver" style="text-align:center;font-size:12px;color:var(--mut);margin:24px 0 8px">Versión 18 · 8 dic</p>
+<p id="ver" style="text-align:center;font-size:12px;color:var(--mut);margin:24px 0 8px">Versión 19 · 8 dic</p>
 </main>
 
 <script>
@@ -406,10 +409,15 @@ carDec.onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dat
 drawCarDec();
 const inCarDec=s=>CDEC.has('all')||[...CDEC].some(d=>inDecE(s,+d));
 const carStat=t=>{carSt.textContent=t};
-for(const id of ['carModo','carSeg','carPausa','carMic','carObj']){const el=document.getElementById(id);const v=ls.get('hst-'+id,null);if(v!=null){el.value=v;if(el.selectedIndex<0)el.selectedIndex=v>0?1:0}el.addEventListener('change',()=>ls.set('hst-'+id,el.value))}
+for(const id of ['carModo','carSeg','carPausa','carMic','carObj','carFin']){const el=document.getElementById(id);const v=ls.get('hst-'+id,null);if(v!=null){el.value=v;if(el.selectedIndex<0)el.selectedIndex=v>0?1:0}el.addEventListener('change',()=>ls.set('hst-'+id,el.value))}
 async function wake(on){try{if(on&&navigator.wakeLock)lock=await navigator.wakeLock.request('screen');else if(lock){lock.release();lock=null}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(running&&document.visibilityState==='visible')wake(true)});
 const SES={1:0,2:0,3:0};
+const ROUND={n:0,left:0};
+// pitido corto de fin de ronda
+function beep(){try{const C=window.AudioContext||window.webkitAudioContext;const c=new C();[0,0.28].forEach((t,k)=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=k?1175:880;g.gain.setValueAtTime(0.0001,c.currentTime+t);g.gain.exponentialRampToValueAtTime(0.4,c.currentTime+t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,c.currentTime+t+0.22);o.connect(g);g.connect(c.destination);o.start(c.currentTime+t);o.stop(c.currentTime+t+0.25)});setTimeout(()=>c.close(),1200)}catch(e){}}
+const decName=()=>{if(CDEC.has('all'))return '';const L=DECS.filter(([v])=>CDEC.has(String(v))).map(([,l])=>l.replace('Antes de los 60','antes de los 60').replace(/^(\d0)s$/,'los $1').replace(/^(\d{4})s$/,'los $1'));return L.length?' de '+L.join(', ').replace(/, ([^,]*)$/,' y $1'):''};
+const showScore=()=>{document.getElementById('carScore').textContent=(SES[1]+SES[2]+SES[3])?'Esta ronda: '+SES[1]+' bien · '+SES[2]+' casi · '+SES[3]+' fallos':''};
 // «Solo escucho»: mazo barajado que no repite hasta que han salido todas
 const deckKey=()=>'hst-deck-'+ED_ORDER.filter(e=>CEDS.has(e)).join('+');
 function deal(pool,base){
@@ -419,10 +427,11 @@ function deal(pool,base){
   let i=DECK.findIndex(u=>ok.has(u));
   if(i<0){const a=base.map(s=>s.uid);for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}
     if(lastCar&&a[0]===lastCar.uid)a.push(a.shift());DECK=a;i=DECK.findIndex(u=>ok.has(u))}
-  const u=DECK.splice(i,1)[0];ls.set(key,DECK);return byU.get(u);
+  const u=DECK.splice(i,1)[0];ls.set(key,DECK);
+  ROUND.n=pool.length;ROUND.left=DECK.filter(x=>ok.has(x)).length;return byU.get(u);
 }
 const OBJ={todo:'ayt',at:'at',a:'a',t:'t',y:'y'};
-const objName=o=>({ayt:'el intérprete, el título y el año',at:'el intérprete y el título',a:'el intérprete',t:'el título',y:'el año'}[o]||'');
+const objName=o=>({ayt:'el intérprete, el título y el año',at:'el intérprete y el título',ay:'el intérprete y el año',yt:'el título y el año',a:'el intérprete',t:'el título',y:'el año'}[o]||'la respuesta');
 carGo.onclick=async()=>{
   if(running){running=false;synth&&synth.cancel();stopSong();carGo.textContent='Empezar';carQ.textContent='Parado. Dale a Empezar para seguir.';carA.textContent='';carStat('');wake(false);return}
   if(!synth){carQ.textContent='Este navegador no puede hablar. Ábrelo en Chrome.';return}
@@ -440,7 +449,8 @@ carGo.onclick=async()=>{
     const base=carSongs();let pool=base.filter(inCarDec);
     if(m==='anyo'||o.includes('y'))pool=pool.filter(s=>!!yrE(s));
     if(!pool.length){await say('No hay canciones con ese filtro.');break}
-    const s=mic?pickE(pool,lastCar&&lastCar.uid):deal(pool,base);lastCar=s;const y=yrE(s);
+    const s=deal(pool,base);lastCar=s;const y=yrE(s);
+    document.getElementById('carRound').textContent='Canción '+(ROUND.n-ROUND.left)+' de '+ROUND.n;
     const A=s.a.replace(/\.$/,'');
     carA.textContent='';carStat('');
     if(m==='musica'){
@@ -490,8 +500,19 @@ carGo.onclick=async()=>{
     carQ.textContent=s.t;
     carA.textContent=s.a+(y?' · '+y:'')+(CEDS.size>1?' · '+ED_NAME[s.ed]:'');
     await say(a);
-    if(gr){gradeE(s,gr);SES[gr]++;document.getElementById('carScore').textContent='Esta partida: '+SES[1]+' bien · '+SES[2]+' casi · '+SES[3]+' fallos'}
+    if(gr){gradeE(s,gr);SES[gr]++;showScore()}
     await wait(1200);
+    if(running&&ROUND.left===0){
+      beep();await wait(700);
+      const tot=SES[1]+SES[2]+SES[3];
+      let msg='Ronda terminada: '+ROUND.n+' canciones'+decName()+'.';
+      if(tot)msg+=' '+SES[1]+' bien, '+SES[2]+' casi y '+SES[3]+' fallos.';
+      carQ.textContent='¡Ronda terminada!';carA.textContent=ROUND.n+' canciones'+(tot?' · '+SES[1]+' bien · '+SES[2]+' casi · '+SES[3]+' fallos':'');carStat('');
+      await say(msg);
+      SES[1]=SES[2]=SES[3]=0;showScore();
+      if(document.getElementById('carFin').value!=='go'){running=false;break}
+      await say('Empieza otra ronda.');await wait(800);
+    }
   }
   running=false;stopSong();carGo.textContent='Empezar';wake(false);
 };
