@@ -98,17 +98,17 @@ select,input[type=number],input[type=search]{width:100%;min-height:48px;border-r
   <div class="edchips" id="edchips" role="group" aria-label="Ediciones"></div>
   <div class="bar"><i id="pbar"></i></div>
   <nav role="tablist">
-    <button role="tab" data-v="estudio" aria-selected="true">Estudio</button>
-    <button role="tab" data-v="coche" aria-selected="false">Coche</button>
+    <button role="tab" data-v="coche" aria-selected="true">Coche</button>
     <button role="tab" data-v="canciones" aria-selected="false">Canciones</button>
     <button role="tab" data-v="lista" aria-selected="false">Progreso</button>
+    <button role="tab" data-v="estudio" aria-selected="false">Estudio</button>
   </nav>
 </header>
 <main>
 <div class="ytwrap" id="ytwrap"><div id="ytp"></div><div class="ytcover" id="ytcover"></div></div>
 <div class="ytst" id="ytst" aria-live="polite"></div>
 
-<section class="view on" id="estudio">
+<section class="view" id="estudio">
   <div class="chips" id="decs"></div>
   <div class="row">
     <div><label class="sm" for="modo">Qué te pregunto</label>
@@ -128,7 +128,7 @@ select,input[type=number],input[type=search]{width:100%;min-height:48px;border-r
   <p class="note">Las que fallas vuelven pronto y las que clavas, cada vez menos. Tu progreso se guarda en este móvil.</p>
 </section>
 
-<section class="view" id="coche">
+<section class="view on" id="coche">
   <div class="car">
     <div class="qs">Modo manos libres</div>
     <div class="q" id="carQ">Pongo la canción, te dejo pensar y te digo la solución.</div>
@@ -180,7 +180,7 @@ select,input[type=number],input[type=search]{width:100%;min-height:48px;border-r
   <button class="ghost" id="reset" style="width:100%">Empezar de cero en lo que tienes marcado</button>
   <p class="note" id="resetMsg"></p>
 </section>
-<p id="ver" style="text-align:center;font-size:12px;color:var(--mut);margin:24px 0 8px">Versión 17 · 2 dic</p>
+<p id="ver" style="text-align:center;font-size:12px;color:var(--mut);margin:24px 0 8px">Versión 18 · 8 dic</p>
 </main>
 
 <script>
@@ -555,7 +555,7 @@ document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(
   if(b.dataset.v==='estudio'){showDisc(modoSel.value==='musica')}
   if(b.dataset.v!=='coche'&&running)carGo.click();
 };
-progress();next();
+progress();next();stopSong();showDisc(true);
 }
 </script>
 </body>
