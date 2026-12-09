@@ -135,7 +135,6 @@ select,input[type=number],input[type=search]{width:100%;min-height:48px;border-r
     <div class="qs" id="carA"></div>
     <div class="qs" id="carSt" aria-live="polite" style="font-size:14px"></div>
     <div class="qs" id="carRound" style="font-size:14px;font-weight:800"></div>
-    <div id="carOtra" style="display:none;gap:10px;justify-content:center;margin:10px 0"><button class="main big" data-v="go">Otra ronda</button><button class="big" data-v="stop">Terminar</button></div>
     <div class="qs" id="carScore" style="font-size:14px"></div>
   </div>
   <div class="opts">
@@ -160,8 +159,6 @@ select,input[type=number],input[type=search]{width:100%;min-height:48px;border-r
     <div class="row">
       <div><label class="sm" for="carMic">Contestar hablando</label>
         <select id="carMic"><option value="0">No, solo escucho</option><option value="1">Sí, me corrige</option></select></div>
-      <div><label class="sm" for="carFin">Al acabar la ronda</label>
-        <select id="carFin"><option value="ask">Preguntarme</option><option value="stop">Parar</option><option value="go">Seguir con otra ronda</option></select></div>
       <div><label class="sm" for="carObj">Qué adivinas</label>
         <select id="carObj"><option value="todo">Todo: intérprete, título y año</option><option value="at">Intérprete y título</option><option value="a">Solo el intérprete</option><option value="t">Solo el título</option><option value="y">Solo el año</option></select></div>
     </div>
@@ -184,7 +181,7 @@ select,input[type=number],input[type=search]{width:100%;min-height:48px;border-r
   <button class="ghost" id="reset" style="width:100%">Empezar de cero en lo que tienes marcado</button>
   <p class="note" id="resetMsg"></p>
 </section>
-<p id="ver" style="text-align:center;font-size:12px;color:var(--mut);margin:24px 0 8px">Versión 21 · 9 dic</p>
+<p id="ver" style="text-align:center;font-size:12px;color:var(--mut);margin:24px 0 8px">Versión 22 · 9 dic</p>
 </main>
 
 <script>
@@ -410,7 +407,7 @@ carDec.onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dat
 drawCarDec();
 const inCarDec=s=>CDEC.has('all')||[...CDEC].some(d=>inDecE(s,+d));
 const carStat=t=>{carSt.textContent=t};
-for(const id of ['carModo','carSeg','carPausa','carMic','carObj','carFin']){const el=document.getElementById(id);const v=ls.get('hst-'+id,null);if(v!=null){el.value=v;if(el.selectedIndex<0)el.selectedIndex=v>0?1:0}el.addEventListener('change',()=>ls.set('hst-'+id,el.value))}
+for(const id of ['carModo','carSeg','carPausa','carMic','carObj']){const el=document.getElementById(id);const v=ls.get('hst-'+id,null);if(v!=null){el.value=v;if(el.selectedIndex<0)el.selectedIndex=v>0?1:0}el.addEventListener('change',()=>ls.set('hst-'+id,el.value))}
 async function wake(on){try{if(on&&navigator.wakeLock)lock=await navigator.wakeLock.request('screen');else if(lock){lock.release();lock=null}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(running&&document.visibilityState==='visible')wake(true)});
 const SES={1:0,2:0,3:0};
@@ -421,7 +418,7 @@ const decName=()=>{if(CDEC.has('all'))return '';const L=DECS.filter(([v])=>CDEC.
 const showScore=()=>{document.getElementById('carScore').textContent=(SES[1]+SES[2]+SES[3])?'Esta ronda: '+SES[1]+' bien · '+SES[2]+' casi · '+SES[3]+' fallos':''};
 // «Solo escucho»: mazo barajado que no repite hasta que han salido todas
 // Ronda: cada Empezar baraja todas las canciones marcadas; no se repite ninguna hasta acabarlas
-let RDECK=null,RKEY='';
+let RDECK=null,RKEY='',CUR=null,LOOP=false,WANT=false;
 function deal(pool,base){
   const key=pool.map(s=>s.uid).sort().join(',');
   const byU=new Map(pool.map(s=>[s.uid,s]));
@@ -430,33 +427,17 @@ function deal(pool,base){
     if(lastCar&&a.length>1&&a[0]===lastCar.uid)a.push(a.shift());
     RDECK=a;RKEY=key;
   }
-  const u=RDECK.shift();
+  const u=RDECK.shift();CUR=u;
   ROUND.n=pool.length;ROUND.left=RDECK.length;return byU.get(u);
 }
 const OBJ={todo:'ayt',at:'at',a:'a',t:'t',y:'y'};
 const objName=o=>({ayt:'el intérprete, el título y el año',at:'el intérprete y el título',ay:'el intérprete y el año',yt:'el título y el año',a:'el intérprete',t:'el título',y:'el año'}[o]||'la respuesta');
-// Al acabar la ronda: pregunta si otra ronda (botones o voz: sí / no); sin respuesta en 25 s, para
-const YES=/\b(si|sí|otra|vale|venga|dale|sigue|seguir|claro|vamos)\b/i,NO=/\b(no|para|parar|basta|ya|terminar|termina|acaba)\b/i;
-async function askOtra(){
-  const box=document.getElementById('carOtra');box.style.display='flex';
-  let ans=null;const onB=e=>{const b=e.target.closest('button');if(b)ans=b.dataset.v};box.addEventListener('click',onB);
-  await say('¿Quieres otra ronda? Di sí o no.');
-  const mic=document.getElementById('carMic').value==='1'&&SR;
-  const end=Date.now()+25000;
-  while(!ans&&running&&Date.now()<end){
-    if(mic){const r=await listenOnce(Math.min(5000,end-Date.now()));if(ans)break;
-      if(r&&r.txt){const t=r.txt.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),y=YES.test(t),n=NO.test(t);if(y&&!n)ans='go';else if(n&&!y)ans='stop'}}
-    else await wait(300);
-  }
-  box.removeEventListener('click',onB);box.style.display='none';
-  if(ans==='go'&&running)return 'go';
-  return 'stop';
-}
 carGo.onclick=async()=>{
-  if(running){running=false;synth&&synth.cancel();stopSong();carGo.textContent='Empezar';carQ.textContent='Parado. Dale a Empezar para seguir.';carA.textContent='';carStat('');wake(false);return}
+  if(running){running=false;synth&&synth.cancel();stopSong();if(CUR&&RDECK){RDECK.unshift(CUR);ROUND.left=RDECK.length}CUR=null;carGo.textContent='Empezar';carQ.textContent='Parado. Dale a Empezar y sigue por donde iba.';carA.textContent='';carStat('');wake(false);return}
   if(!synth){carQ.textContent='Este navegador no puede hablar. Ábrelo en Chrome.';return}
-  running=true;carMode=true;carGo.textContent='Parar';wake(true);
-  RDECK=null;SES[1]=SES[2]=SES[3]=0;showScore();document.getElementById('carRound').textContent='';
+  if(LOOP){WANT=true;carGo.textContent='…';return}
+  running=true;LOOP=true;carMode=true;carGo.textContent='Parar';wake(true);
+  if(!RDECK||!RDECK.length){RDECK=null;SES[1]=SES[2]=SES[3]=0;showScore();document.getElementById('carRound').textContent=''}
   showDisc(true);
   let said='';
   while(running){
@@ -521,24 +502,23 @@ carGo.onclick=async()=>{
     carQ.textContent=s.t;
     carA.textContent=s.a+(y?' · '+y:'')+(CEDS.size>1?' · '+ED_NAME[s.ed]:'');
     await say(a);
+    if(!running)break;
     if(gr){gradeE(s,gr);SES[gr]++;showScore()}
+    CUR=null;
     await wait(1200);
     if(running&&ROUND.left===0){
       beep();await wait(700);
       const tot=SES[1]+SES[2]+SES[3];
-      let msg='Ronda terminada: '+ROUND.n+' canciones'+decName()+'.';
+      let msg='Ronda acabada: '+ROUND.n+' canciones'+decName()+'.';
       if(tot)msg+=' '+SES[1]+' bien, '+SES[2]+' casi y '+SES[3]+' fallos.';
       carQ.textContent='¡Ronda terminada!';carA.textContent=ROUND.n+' canciones'+(tot?' · '+SES[1]+' bien · '+SES[2]+' casi · '+SES[3]+' fallos':'');carStat('');
       await say(msg);
       SES[1]=SES[2]=SES[3]=0;showScore();
-      let fin=document.getElementById('carFin').value;
-      if(fin==='ask')fin=await askOtra();
-      if(fin!=='go'||!running){running=false;carQ.textContent='Ronda terminada';carA.textContent+=(carA.textContent?' · ':'')+'Dale a Empezar para otra ronda';break}
-      RDECK=null;
-      await say('Empieza otra ronda.');await wait(800);
+      RDECK=null;running=false;carQ.textContent='¡Ronda acabada!';carA.textContent+=(carA.textContent?' · ':'')+'Dale a Empezar para otra ronda';break
     }
   }
-  running=false;stopSong();carGo.textContent='Empezar';wake(false);
+  running=false;LOOP=false;stopSong();carGo.textContent='Empezar';wake(false);
+  if(WANT){WANT=false;setTimeout(()=>carGo.onclick(),0)}
 };
 
 /* ---------- lista ---------- */
