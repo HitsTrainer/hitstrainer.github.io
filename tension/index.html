@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tensión por sonido</title>
+<meta name="theme-color" content="#c4562b">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#faf7f2,#15110f);--ink:light-dark(#1c1410,#f6efe8);--soft:light-dark(#efe7dd,#251d19);--line:light-dark(#d9cdc0,#3a2e28);--clay:#c4562b;--ball:#dff24a;--mut:light-dark(#6b5d52,#b3a59a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Space Grotesk",system-ui,sans-serif}
+h2{font-size:20px;margin:0 0 12px}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:10px;border:0;padding:0 16px;background:var(--soft);color:var(--ink);font-weight:600;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+input,select{width:100%;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+label{display:block;font-size:14px;color:var(--mut)}
+section{padding:20px 16px;max-width:720px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#top{background:var(--clay);color:#fff;padding:18px 16px 26px;border-bottom:4px solid #fff}
+#top .in{max-width:720px;margin:0 auto}
+#top h1{margin:0;font-size:22px;font-weight:700}
+#rsel{margin-top:10px;background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.5)}
+#rsel option{color:#000}
+#read{text-align:center;padding:22px 0 8px}
+.big{font-size:clamp(64px,22vw,120px);line-height:1;font-weight:700;letter-spacing:-.02em}
+.big small{font-size:.32em;font-weight:500;margin-left:4px}
+#lab{font-size:15px;opacity:.9;margin-top:6px}
+#sub{font-size:15px;margin-top:4px;min-height:1.5em}
+#meter{height:8px;border-radius:4px;background:rgba(255,255,255,.25);overflow:hidden;margin:16px 0 14px}
+#lvl{height:100%;width:0;background:var(--ball)}
+#go{width:100%;background:var(--ball);color:#1c1410;font-size:18px;min-height:56px}
+#taps{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:12px;min-height:30px}
+#taps span{background:rgba(255,255,255,.18);border-radius:20px;padding:2px 10px;font-size:14px}
+#acts{display:flex;gap:8px;margin-top:10px}
+#acts button{flex:1;background:rgba(255,255,255,.18);color:#fff}
+#msg{margin-top:10px;font-size:15px;min-height:1.4em}
+</style>
+<header id="top"><div class="in">
+<h1>Tensión por sonido</h1>
+<select id="rsel" aria-label="Raqueta"></select>
+<div id="read">
+<div class="big"><span id="kg">--</span><small>kg</small></div>
+<div id="lab">Da golpecitos en el cordaje</div>
+<div id="sub"></div>
+</div>
+<div id="meter"><div id="lvl"></div></div>
+<button id="go">Empezar a escuchar</button>
+<div id="taps"></div>
+<div id="acts"><button id="reset">Nueva medida</button><button id="keep">Guardar medida</button></div>
+<div id="msg" role="status"></div>
+</div></header>
+
+<style>
+.card{background:var(--soft);border-radius:14px;padding:16px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.row button{flex:1}
+.pri{background:var(--clay);color:#fff}
+.note{font-size:14px;color:var(--mut);margin:8px 0 0}
+#hist{list-style:none;padding:0;margin:0}
+#hist li{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+#hist li b{font-family:"Space Grotesk",sans-serif;font-size:18px}
+#hist button{min-height:36px;padding:0 10px;font-size:14px;background:transparent;color:var(--mut)}
+#calst{font-size:15px;margin:0 0 10px}
+ol{padding-left:20px;margin:0}
+ol li{margin-bottom:6px}
+</style>
+<section>
+
+<div class="card">
+<h2>Calibrar con tu máquina</h2>
+<p id="calst"></p>
+<label for="ct">Tensión de la máquina al encordarla (kg)</label>
+<input id="ct" type="number" inputmode="decimal" step="0.5" min="10" max="35" placeholder="Ej. 24">
+<div class="row"><button class="pri" id="cal">Calibrar con la medida actual</button><button id="uncal">Quitar calibración</button></div>
+<p class="note">Hazlo nada más encordarla: mide (mínimo 3 golpes) y pulsa calibrar. Desde entonces esa raqueta te dirá la tensión en "kilos de tu máquina" y cuánto ha perdido.</p>
+</div>
+
+<div class="card">
+<h2>Historial de esta raqueta</h2>
+<ul id="hist"></ul>
+</div>
+
+<div class="card">
+<h2>Datos de la raqueta</h2>
+<div class="grid">
+<div style="grid-column:1/-1"><label for="fn">Nombre</label><input id="fn" type="text" placeholder="Ej. Pure Aero de Vicente"></div>
+<div><label for="fh">Cabeza (pulgadas²)</label><input id="fh" type="number" inputmode="decimal" step="1" min="80" max="135"></div>
+<div><label for="fg">Calibre (mm)</label><input id="fg" type="number" inputmode="decimal" step="0.01" min="1.10" max="1.45"></div>
+<div style="grid-column:1/-1"><label for="fm">Tipo de cuerda</label><select id="fm">
+<option value="1.38">Monofilamento (poliéster)</option>
+<option value="1.26">Híbrido poliéster + multifilamento</option>
+<option value="1.14">Multifilamento / sintética</option>
+<option value="1.30">Tripa natural</option>
+</select></div>
+</div>
+<div class="row"><button class="pri" id="sv">Guardar cambios</button><button id="nw">Raqueta nueva</button><button id="del">Borrar</button></div>
+<p class="note">645 cm² = 100 pulgadas². El calibre y el tipo de cuerda solo importan si no has calibrado.</p>
+</div>
+
+<div class="card">
+<h2>Cómo medir bien</h2>
+<ol>
+<li>Sujeta la raqueta por el puño, con el cordaje en el aire (que no toque nada).</li>
+<li>Pon el móvil a unos 10-20 cm del cordaje, con el micrófono hacia él.</li>
+<li>Da golpecitos secos en el centro con algo duro y redondeado (el puño de otra raqueta, un bolígrafo). Con una pelota no funciona.</li>
+<li>Con 3 a 6 golpes parecidos ya tienes la medida. Si la precisión sale "regular" o "mala", busca un sitio más silencioso.</li>
+</ol>
+</div>
+
+<p class="note" style="text-align:center">Versión 1</p>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='tension-v1',G=9.80665,K=1.45;
+let st;
+try{st=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!st||!Array.isArray(st.r)||!st.r.length){st={r:[{id:'r1',name:'Raqueta 1',head:100,gauge:1.25,mat:1.38,cal:null,hist:[]}],cur:'r1'}}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const cur=()=>st.r.find(x=>x.id===st.cur)||st.r[0];
+let taps=[];
+
+/* --- cálculo --- */
+function physKg(r,f){
+  const R=Math.sqrt(r.head*0.00064516/Math.PI);
+  const mu=Math.PI*Math.pow(r.gauge/2000,2)*r.mat*1000;
+  const c=2*Math.PI*R*f/2.405;
+  return K*2*mu*c*c/G;
+}
+function median(a){const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2}
+function useTaps(){return taps.slice(-7)}
+function result(){
+  const t=useTaps();if(t.length<1)return null;
+  const f=median(t),r=cur();
+  const spread=t.length>1?(Math.max(...t)-Math.min(...t))/f:1;
+  const phys=physKg(r,f);
+  const kg=r.cal?r.cal.t*Math.pow(f/r.cal.f,2):phys;
+  return{f,kg,phys,spread,n:t.length};
+}
+function quality(s,n){if(n<3)return'faltan golpes';if(s<0.012)return'buena';if(s<0.03)return'regular';return'mala'}
+
+/* --- pintar --- */
+function draw(){
+  const r=cur(),res=result();
+  $('rsel').innerHTML=st.r.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
+  $('rsel').value=r.id;
+  if(res){
+    $('kg').textContent=res.kg.toFixed(1);
+    $('lab').textContent=(r.cal?'Tensión en kilos de tu máquina':'Tensión estimada')+' · '+res.f.toFixed(0)+' Hz';
+    let s='Precisión: '+quality(res.spread,res.n)+' ('+res.n+' golpe'+(res.n>1?'s':'')+')';
+    if(r.cal){const loss=r.cal.t-res.kg;s+=' · '+(loss>=0?'ha perdido ':'ha ganado ')+Math.abs(loss).toFixed(1)+' kg ('+Math.abs(100*loss/r.cal.t).toFixed(0)+'%)'}
+    $('sub').textContent=s;
+  }else{$('kg').textContent='--';$('lab').textContent=listening?'Escuchando… da golpecitos en el cordaje':'Da golpecitos en el cordaje';$('sub').textContent=''}
+  $('taps').innerHTML=taps.slice(-7).map(f=>`<span>${f.toFixed(0)} Hz</span>`).join('');
+  $('fn').value=r.name;$('fh').value=r.head;$('fg').value=r.gauge;$('fm').value=String(r.mat);
+  $('calst').textContent=r.cal?`Calibrada a ${r.cal.t} kg (${r.cal.f.toFixed(0)} Hz) el ${fmt(r.cal.d)}.`:'Sin calibrar: la tensión es una estimación por cálculo, como en otras apps.';
+  $('hist').innerHTML=r.hist.length?r.hist.slice().reverse().map((h,i)=>`<li><span>${fmt(h.d)}</span><span><b>${h.t.toFixed(1)}</b> kg · ${h.f.toFixed(0)} Hz</span><button data-i="${r.hist.length-1-i}" aria-label="Borrar medida">Borrar</button></li>`).join(''):'<li><span>Aún no hay medidas guardadas.</span></li>';
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function fmt(d){const x=new Date(d);return x.toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'2-digit'})+' '+x.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}
+function msg(t){$('msg').textContent=t}
+
+/* --- FFT --- */
+function fft(re,im){
+  const n=re.length;
+  for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+  for(let len=2;len<=n;len<<=1){
+    const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);
+    for(let i=0;i<n;i+=len){let cr=1,ci=0;
+      for(let k=0;k<len/2;k++){
+        const p=i+k,q=p+len/2,tr=re[q]*cr-im[q]*ci,ti=re[q]*ci+im[q]*cr;
+        re[q]=re[p]-tr;im[q]=im[p]-ti;re[p]+=tr;im[p]+=ti;
+        const nr=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=nr;}}
+  }
+}
+const FMIN=300,FMAX=900;
+function analyse(buf,sr){
+  const N=32768,re=new Float64Array(N),im=new Float64Array(N),L=buf.length;
+  for(let i=0;i<L;i++)re[i]=buf[i]*(0.5-0.5*Math.cos(2*Math.PI*i/(L-1)));
+  fft(re,im);
+  const b0=Math.floor(FMIN*N/sr),b1=Math.ceil(FMAX*N/sr),mag=[];
+  let best=b0,bm=0;
+  for(let b=b0;b<=b1;b++){const m=Math.hypot(re[b],im[b]);mag.push(m);if(m>bm){bm=m;best=b}}
+  const med=median(mag);
+  if(bm<6*med||best<=b0||best>=b1)return null;
+  const m=b=>Math.log(Math.hypot(re[b],im[b])+1e-12);
+  const a=m(best-1),c=m(best),d=m(best+1),den=a-2*c+d;
+  const off=den?0.5*(a-d)/den:0;
+  return(best+off)*sr/N;
+}
+window.__analyse=analyse;
+
+/* --- micrófono --- */
+let ctx,stream,proc,listening=false,floor=0.002,cap=null,cool=0;
+async function start(){
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  }catch(e){msg('No he podido usar el micrófono. Dale permiso en el candado de la barra de direcciones y vuelve a intentarlo.');return}
+  ctx=new(window.AudioContext||window.webkitAudioContext)();
+  await ctx.resume();
+  const src=ctx.createMediaStreamSource(stream);
+  proc=ctx.createScriptProcessor(2048,1,1);
+  src.connect(proc);proc.connect(ctx.destination);
+  const sr=ctx.sampleRate,LEN=Math.pow(2,Math.round(Math.log2(0.09*sr))),SKIP=Math.round(0.006*sr);
+  proc.onaudioprocess=e=>{
+    const x=e.inputBuffer.getChannelData(0);
+    let pk=0,ss=0;for(let i=0;i<x.length;i++){const v=Math.abs(x[i]);ss+=v*v;if(v>pk)pk=v}
+    const rms=Math.sqrt(ss/x.length);
+    $('lvl').style.width=Math.min(100,pk*250)+'%';
+    if(cap){
+      for(let i=cap.start;i<x.length&&cap.n<LEN;i++)cap.buf[cap.n++]=x[i];
+      cap.start=0;
+      if(cap.n>=LEN){const f=analyse(cap.buf,sr);cap=null;cool=Math.round(0.3*sr/x.length);
+        if(f){taps.push(f);msg('');draw()}else msg('Golpe sin tono claro, prueba otra vez')}
+      return;
+    }
+    if(cool>0){cool--;return}
+    const th=Math.max(0.04,floor*10);
+    if(pk>th){let i=0;while(i<x.length&&Math.abs(x[i])<th)i++;
+      cap={buf:new Float32Array(LEN),n:0,start:Math.min(x.length,i+SKIP)};
+      for(let j=cap.start;j<x.length&&cap.n<LEN;j++)cap.buf[cap.n++]=x[j];cap.start=x.length;
+      if(cap.n>=LEN){cap.start=0}else cap.start=0;
+      return}
+    floor=floor*0.95+rms*0.05;
+  };
+  listening=true;$('go').textContent='Dejar de escuchar';msg('');draw();
+}
+function stop(){
+  listening=false;cap=null;
+  try{proc&&proc.disconnect();stream&&stream.getTracks().forEach(t=>t.stop());ctx&&ctx.close()}catch(e){}
+  $('lvl').style.width='0';$('go').textContent='Empezar a escuchar';draw();
+}
+
+/* --- botones --- */
+$('go').addEventListener('click',()=>listening?stop():start());
+$('reset').addEventListener('click',()=>{taps=[];msg('');draw()});
+$('keep').addEventListener('click',()=>{const res=result();if(!res||res.n<3){msg('Necesito al menos 3 golpes');return}
+  cur().hist.push({d:Date.now(),f:res.f,t:res.kg});save();msg('Medida guardada');draw()});
+$('rsel').addEventListener('change',e=>{st.cur=e.target.value;save();draw()});
+$('sv').addEventListener('click',()=>{const r=cur();
+  r.name=$('fn').value.trim()||r.name;
+  const h=parseFloat($('fh').value),g=parseFloat($('fg').value);
+  if(h>=60&&h<=140)r.head=h;if(g>=1&&g<=1.5)r.gauge=g;r.mat=parseFloat($('fm').value);
+  save();msg('Raqueta guardada');draw()});
+$('nw').addEventListener('click',()=>{const r=cur(),id='r'+Date.now();
+  st.r.push({id,name:'Raqueta '+(st.r.length+1),head:r.head,gauge:r.gauge,mat:r.mat,cal:null,hist:[]});st.cur=id;taps=[];save();msg('Raqueta nueva creada: cámbiale el nombre abajo');draw()});
+let delArm=0;
+$('del').addEventListener('click',()=>{
+  if(st.r.length<2){msg('No puedes borrar la única raqueta');return}
+  if(Date.now()-delArm>4000){delArm=Date.now();$('del').textContent='¿Seguro? Pulsa otra vez';setTimeout(()=>$('del').textContent='Borrar',4000);return}
+  st.r=st.r.filter(x=>x.id!==st.cur);st.cur=st.r[0].id;taps=[];save();$('del').textContent='Borrar';msg('Raqueta borrada');draw()});
+$('cal').addEventListener('click',()=>{const t=parseFloat($('ct').value),res=result();
+  if(!(t>=10&&t<=35)){msg('Pon la tensión de la máquina (entre 10 y 35 kg)');return}
+  if(!res||res.n<3){msg('Primero mide con al menos 3 golpes');return}
+  cur().cal={f:res.f,t,d:Date.now()};save();msg('Raqueta calibrada');draw()});
+$('uncal').addEventListener('click',()=>{cur().cal=null;save();msg('Calibración quitada');draw()});
+$('hist').addEventListener('click',e=>{const i=e.target.dataset&&e.target.dataset.i;if(i===undefined)return;cur().hist.splice(+i,1);save();draw()});
+draw();
+}
+</script>
+</body>
+</html>
